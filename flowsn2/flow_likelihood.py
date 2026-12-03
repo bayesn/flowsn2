@@ -1,7 +1,7 @@
 """FlowSN2 per-survey likelihood (Section 2.2, Eq. 13).
 
 Two flows per survey:
-  q1 (4D MAF) : q1(d_resid | z_j, m0_j, Sigma, sigma_z, Theta_SN) -- data likelihood
+  q1 (4D MAF) : q1(d_resid | z_j, m0_j, Sigma, Theta_SN)          -- data likelihood
   q2 (2D MAF) : q2(Delta_mu_j, z_j | Theta_SN)                   -- selected (mu, z)
 
 Log likelihood for SN i, with latent z integrated by quadrature:
@@ -12,7 +12,7 @@ Log likelihood for SN i, with latent z integrated by quadrature:
 with m0_j = mu(z_j; C) + M0 + gamma * mass_mask_i and Delta_mu_j = m0_j - mu(z_j; C1) - M0_fid.
 
 Weights are read from flow_weights/ (see load_flows):
-  q1_highz, q1_lowz  -- 4D, conditioned on 19 variables
+  q1_highz, q1_lowz  -- 4D, conditioned on 18 variables
   q2_highz, q2_lowz  -- 2D, conditioned on the 10 population parameters
 """
 import jax
@@ -58,12 +58,12 @@ def _log_pz_fid(z):
 # ---------------------------------------------------------------------------
 # Flow construction / loading
 # ---------------------------------------------------------------------------
-Q1_COND_DIM = 19
+Q1_COND_DIM = 18
 Q2_COND_DIM = 10
 
 
 def build_q1(arch, key):
-    """q1 MAF: 4D targets, 19D condition, GELU activations."""
+    """q1 MAF: 4D targets, 18D condition, GELU activations."""
     fn = patched_masked_autoregressive_flow if arch.get("patched") else masked_autoregressive_flow
     kw = dict(transformer=Affine()) if arch.get("patched") else {}
     return fn(
@@ -400,7 +400,7 @@ class FlowSurveyLikelihood(Distribution):
     # ------------------------------------------------------------------
     def _q1_cond_from(self, m0, z_grid, log_err_mm, log_err_cc, log_err_xx,
                       W_mc, W_mx, W_cx, log_sigma_z, tau=None, RB=None):
-        """q1 19D condition from per-SN error ARGUMENTS (chunk path)."""
+        """q1 18D condition from per-SN error ARGUMENTS (chunk path)."""
         n_sne, N = m0.shape
 
         def _bc(x):
@@ -412,17 +412,17 @@ class FlowSurveyLikelihood(Distribution):
         return jnp.stack([
             m0, _bc(self.c0_int), _bc(self.x0), z_grid,
             _bc_sne(log_err_mm), _bc_sne(log_err_cc), _bc_sne(log_err_xx),
-            _bc_sne(W_mc), _bc_sne(W_mx), _bc_sne(W_cx), _bc_sne(log_sigma_z),
+            _bc_sne(W_mc), _bc_sne(W_mx), _bc_sne(W_cx),
             _bc(self.alpha), _bc(self.beta_int), _bc(self.alpha_c),
             _bc_par(self.RB  if RB  is None else RB,  n_sne, N),
             _bc_par(self.tau if tau is None else tau, n_sne, N),
             _bc(self.sigma_int), _bc(self.sigma_c), _bc(self.sigma_x),
-        ], axis=-1)  # (n_sne, N, 19)
+        ], axis=-1)  # (n_sne, N, 18)
 
     def _build_q1_cond(self, m0, z_grid, n_sne, N):
-        """q1 19D condition:
+        """q1 18D condition:
           [m0, c0_int, x0, latent_z, log_err_mm, log_err_cc, log_err_xx, W_mc,
-           W_mx, W_cx, log_sigma_z, alpha, beta_int, alpha_c, RB, tau,
+           W_mx, W_cx, alpha, beta_int, alpha_c, RB, tau,
            sigma_int, sigma_c, sigma_x]
         """
         def _bc(x):
@@ -442,7 +442,6 @@ class FlowSurveyLikelihood(Distribution):
             _bc_sne(self.W_mc),
             _bc_sne(self.W_mx),
             _bc_sne(self.W_cx),
-            _bc_sne(self.log_sigma_z),
             _bc(self.alpha),
             _bc(self.beta_int),
             _bc(self.alpha_c),
@@ -451,7 +450,7 @@ class FlowSurveyLikelihood(Distribution):
             _bc(self.sigma_int),
             _bc(self.sigma_c),
             _bc(self.sigma_x),
-        ], axis=-1)  # (n_sne, N, 19)
+        ], axis=-1)  # (n_sne, N, 18)
 
     def _build_q2_cond_population(self, n_sne, N, tau=None, RB=None):
         """q2 10D condition (population parameters only, z-independent):

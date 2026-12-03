@@ -81,8 +81,9 @@ def safe_log(x):
 
 
 def load_data(path):
-    """Training columns (see make_training_data.py) with the error block logged:
-    log sigma_m, log sigma_c, log sigma_x, raw W_mc, ..., log sigma_z."""
+    """Training columns (see make_training_data.py) with the error block logged
+    (log sigma_m, log sigma_c, log sigma_x, raw W_mc, W_mx, W_cx); sigma_z is not
+    a q1 condition."""
     X = onp.load(path)
     log_errs = jnp.column_stack(
         (
@@ -93,8 +94,7 @@ def load_data(path):
         )
     )
     X = jnp.column_stack((X[:, :8], log_errs, X[:, 12:]))
-    X = X.at[:, 14].set(safe_log(X[:, 14]))  # log(sigma_z)
-    return X
+    return jnp.delete(X, 14, axis=1)  # drop sigma_z
 
 
 def preprocess_data(X, key):

@@ -160,15 +160,14 @@ def simulate_observed_at_latents(z_star, m0_star, W, truths, key, n, sel_cuts=No
 
 
 def q1_conditioning(z_star, truths):
-    """19D q1 condition (training order) for a SN at latent redshift z_star."""
+    """18D q1 condition (training order) for a SN at latent redshift z_star."""
     mu_star = float(mu_func(jnp.array(z_star), truths["Om0"], truths["w0"]))
     m0_star = M0_FID + mu_star
     W, sig_m, sig_c, sig_x, cov_m_c, cov_m_x, cov_c_x = representative_errors(m0_star, truths)
-    log_sigma_z = float(np.log(SIGMA_Z_FACTOR * (1.0 + z_star)))
     cond = jnp.array([
         m0_star, truths["c0_int"], truths["x0"], z_star,
         np.log(sig_m), np.log(sig_c), np.log(sig_x),
-        cov_m_c, cov_m_x, cov_c_x, log_sigma_z,
+        cov_m_c, cov_m_x, cov_c_x,
         truths["alpha"], truths["beta_int"], truths["alpha_c"],
         truths["RB"], truths["tau"],
         truths["sigma_int"], truths["sigma_c"], truths["sigma_x"],
@@ -192,7 +191,6 @@ def figure_q1_true(truths, z_lo, z_hi, n, n_sim, key, out):
     cond_f = np.tile(cond_mid, (n, 1))
     cond_f[:, 0] = m0f
     cond_f[:, 3] = zf
-    cond_f[:, 10] = np.log(SIGMA_Z_FACTOR * (1.0 + zf))
     flow_res = np.asarray(sample_flow_per_cond(flow, mu_q1, std_q1, 4, cond_f, k_flow))
     offset = np.column_stack([m0f, np.full(n, c0), np.full(n, x0), zf])
     flow_obs = finite_rows(flow_res + offset)
