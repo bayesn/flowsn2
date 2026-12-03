@@ -174,7 +174,7 @@ class FlowSurveyLikelihood(Distribution):
     z_num / m0_num / log_w_num : (n_sne, N_num) per-SN numerator grid
     z_dg / log_w_dg            : (N_dg,) global denominator grid
     m0_dg                      : (2, N_dg) for mass_mask = 0, 1
-    log_err_* , W_* , log_sigma_z : per-SN observational conditions (n_sne,)
+    log_err_* , W_*            : per-SN observational conditions (n_sne,)
     chunk_size : evaluate the numerator in blocks of this many SNe (bounded
                  memory at large N, bit-identical result); None = vectorised.
     """
@@ -188,7 +188,7 @@ class FlowSurveyLikelihood(Distribution):
         "RB": constraints.real, "tau": constraints.real,
         "log_err_mm": constraints.real, "log_err_cc": constraints.real,
         "log_err_xx": constraints.real, "W_mc": constraints.real,
-        "W_mx": constraints.real, "W_cx": constraints.real, "log_sigma_z": constraints.real,
+        "W_mx": constraints.real, "W_cx": constraints.real,
         "delta_mu_sigma": constraints.positive,
     }
     support = constraints.real
@@ -197,7 +197,7 @@ class FlowSurveyLikelihood(Distribution):
         "c0_int", "x0", "sigma_int", "sigma_c", "sigma_x",
         "alpha", "beta_int", "alpha_c", "RB", "tau",
         "log_err_mm", "log_err_cc", "log_err_xx", "W_mc",
-        "W_mx", "W_cx", "log_sigma_z", "delta_mu_sigma",
+        "W_mx", "W_cx", "delta_mu_sigma",
     ]
 
     def __init__(
@@ -208,7 +208,7 @@ class FlowSurveyLikelihood(Distribution):
         sigma_int, sigma_c, sigma_x,
         alpha, beta_int, alpha_c, RB, tau,
         log_err_mm, log_err_cc, log_err_xx, W_mc,
-        W_mx, W_cx, log_sigma_z,
+        W_mx, W_cx,
         delta_mu_sigma=0.25,
         lowz=False,
         mass_mask=None,
@@ -225,7 +225,7 @@ class FlowSurveyLikelihood(Distribution):
          self.sigma_int, self.sigma_c, self.sigma_x,
          self.alpha, self.beta_int, self.alpha_c, self.RB, self.tau,
          self.log_err_mm, self.log_err_cc, self.log_err_xx, self.W_mc,
-         self.W_mx, self.W_cx, self.log_sigma_z,
+         self.W_mx, self.W_cx,
          self.delta_mu_sigma) = (
             z_num, m0_num, log_w_num,
             z_dg,  m0_dg,  log_w_dg,
@@ -233,7 +233,7 @@ class FlowSurveyLikelihood(Distribution):
             sigma_int, sigma_c, sigma_x,
             alpha, beta_int, alpha_c, RB, tau,
             log_err_mm, log_err_cc, log_err_xx, W_mc,
-            W_mx, W_cx, log_sigma_z,
+            W_mx, W_cx,
             delta_mu_sigma,
         )
         self.chunk_size = chunk_size
@@ -313,7 +313,7 @@ class FlowSurveyLikelihood(Distribution):
     # ------------------------------------------------------------------
     def _flow_numerator(self, value, z_num, m0_num, log_w_num,
                         log_err_mm, log_err_cc, log_err_xx, W_mc, W_mx, W_cx,
-                        log_sigma_z, tau, RB,
+                        tau, RB,
                         flow_q1, mu_q1, std_q1, add_q1, flow_q2, mu_q2, std_q2, add_q2):
         """log numerator for a BLOCK of SNe. Per-SN arrays are arguments (mapped
         over chunks); global MCMC scalars come from self."""
@@ -329,7 +329,7 @@ class FlowSurveyLikelihood(Distribution):
 
         tgt_q1_num  = jnp.stack([m_resid, c_resid, x_resid, z_resid], axis=-1)
         cond_q1_num = self._q1_cond_from(m0_num, z_num, log_err_mm, log_err_cc, log_err_xx,
-                                         W_mc, W_mx, W_cx, log_sigma_z, tau, RB)
+                                         W_mc, W_mx, W_cx, tau, RB)
         log_q1_num  = _flow_log_prob(flow_q1, mu_q1, std_q1, add_q1, tgt_q1_num, cond_q1_num)
 
         delta_mu_num = m0_num - mu_fid_num - M0_FID
@@ -376,7 +376,7 @@ class FlowSurveyLikelihood(Distribution):
         RB_a  = jnp.broadcast_to(jnp.asarray(self.RB),  (n_sne,))
         num_args = (value, self.z_num, self.m0_num, self.log_w_num,
                     self.log_err_mm, self.log_err_cc, self.log_err_xx,
-                    self.W_mc, self.W_mx, self.W_cx, self.log_sigma_z, tau_a, RB_a)
+                    self.W_mc, self.W_mx, self.W_cx, tau_a, RB_a)
         flows = (flow_q1, mu_q1, std_q1, add_q1, flow_q2, mu_q2, std_q2, add_q2)
         log_numerator = self._chunked_numerator(num_args, flows)          # (n_sne,)
 
@@ -399,7 +399,7 @@ class FlowSurveyLikelihood(Distribution):
     # Condition vectors (training column order)
     # ------------------------------------------------------------------
     def _q1_cond_from(self, m0, z_grid, log_err_mm, log_err_cc, log_err_xx,
-                      W_mc, W_mx, W_cx, log_sigma_z, tau=None, RB=None):
+                      W_mc, W_mx, W_cx, tau=None, RB=None):
         """q1 18D condition from per-SN error ARGUMENTS (chunk path)."""
         n_sne, N = m0.shape
 

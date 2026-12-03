@@ -103,7 +103,6 @@ def flow_mcmc_survey(survey, p, sigma_pec=300, w0wa=False, M_split=10,
     W_mc       = data_err_s[:, 3]                     # raw (can be negative)
     W_mx       = data_err_s[:, 4]
     W_cx       = data_err_s[:, 5]
-    log_sigma_z = _safe_log(sigma_z_s)
 
     # host-mass dust step: per-SN tau/RB plus the (2,) bins for the denominator
     tau_s = tau if tau_hi is None else jnp.where(mass_mask == 1, tau_hi, tau)
@@ -119,7 +118,7 @@ def flow_mcmc_survey(survey, p, sigma_pec=300, w0wa=False, M_split=10,
         alpha=p["alpha"], beta_int=p["beta_int"], alpha_c=p["alpha_c"],
         RB=RB_s, tau=tau_s,
         log_err_mm=log_err_mm, log_err_cc=log_err_cc, log_err_xx=log_err_xx,
-        W_mc=W_mc, W_mx=W_mx, W_cx=W_cx, log_sigma_z=log_sigma_z,
+        W_mc=W_mc, W_mx=W_mx, W_cx=W_cx,
         delta_mu_sigma=delta_mu_sigma,
         lowz=survey.get("lowz", False),
         mass_mask=mass_mask,
